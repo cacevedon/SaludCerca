@@ -3,7 +3,7 @@ SaludCerca · versión Streamlit
 ================================
 Encuentra el centro de salud más cercano que está abierto ahora.
 
-Autoría: Cristian Acevedo, Rodrigo Gómez, Marcelo Araya, Nathaly Donoso
+Autoría: Cristian Acevedo, Rodrigo Gómez y Marcelo Araya.
 """
 
 from __future__ import annotations
@@ -348,7 +348,7 @@ with st.expander("ℹ️ Acerca de SaludCerca"):
         
         Los datos se descargan en vivo desde la API de Datos Abiertos del Gobierno de Chile (catastro de establecimientos de salud) y se limpian en memoria. No hay base de datos ni almacenamiento de datos personales.
         
-        **Autoría:** Cristian Acevedo, Rodrigo Gómez, Marcelo Araya, Nathaly Donoso
+        **Autoría:** Cristian Acevedo, Rodrigo Gómez y Marcelo Araya.
         """
     )
 

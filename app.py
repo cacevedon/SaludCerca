@@ -10,6 +10,18 @@ Versión 2 (diciembre 2026) — mejoras tras la retroalimentación de la Solemne
   3. Tiempos y distancias rotulados como estimados.
   4. Explicación de la diferencia entre ubicación GPS y búsqueda por comuna.
   5. Los centros sin urgencia se marcan como "horario hábil estimado".
+
+Versión 3 (diciembre 2026) — ajustes tras la validación con 10 usuarios externos:
+  6. Se elimina la regla interna que daba por "abierto" a todo centro con urgencia
+     (observación docente; un usuario no supo si el centro estaba abierto o cerrado).
+  7. Botón propio para llamar al 131: 4 de 10 personas no lo nombraron (dijeron "SAPU" u otro).
+  8. Advertencia en lenguaje simple junto al resultado: "no confirma que te atiendan,
+     llama antes de ir" (solo 5 de 10 entendió que la web no garantiza atención).
+  9. "Aprox." dentro de la cifra de tiempo (solo 6 de 10 lo entendió como aproximado)
+     y aviso para quien no tiene cómo trasladarse (usuario en silla de ruedas).
+ 10. Botones con verbos claros: "Llamar al centro" y "Ver ruta en el mapa"; llamar es la
+     acción principal porque leer mapas fue la barrera más citada por personas mayores.
+ 11. Ayuda para el permiso de ubicación del teléfono y letra más grande.
 """
 
 from __future__ import annotations
@@ -152,6 +164,9 @@ st.markdown(
     .btn-llamar {{ background-color: #2E7D32 !important; }}
     .btn-ruta {{ background-color: {AZUL} !important; }}
 
+    .stApp p, .stApp li, .stApp label {{ font-size: 1.1rem; }}
+    .btn-131 {{ background-color: #C62828 !important; }}
+    .aviso-simple {{ background: #FFEBEE; border: 2px solid #C62828; border-radius: 12px; padding: 0.9rem 1rem; margin-bottom: 1rem; font-size: 1.15rem; color: #7F1D1D !important; text-align: center; line-height: 1.4; }}
     .stCheckbox label {{ font-size: 1.1rem !important; font-weight: bold !important; color: {AZUL} !important; }}
     #MainMenu, footer, header {{visibility: hidden;}}
     </style>
@@ -223,15 +238,6 @@ def ahora_en_chile() -> dt.datetime:
         return dt.datetime.utcnow() - dt.timedelta(hours=4)
 
 
-def esta_abierto(urgencia: bool, ahora: dt.datetime) -> bool:
-    """Regla ESTIMADA (no es información en tiempo real):
-    los centros con servicio de urgencia se consideran disponibles;
-    los demás, de lunes a viernes entre 08:00 y 17:00."""
-    if urgencia:
-        return True
-    return ahora.weekday() < 5 and 8 <= ahora.hour < 17
-
-
 def distancia_km(lat1: float, lon1: float, lat2: float, lon2: float) -> float:
     radio = 6371.0
     d_lat = math.radians(lat2 - lat1)
@@ -252,8 +258,8 @@ def formato_km(km: float) -> str:
 def tiempo_auto(km: float) -> str:
     minutos = round(km / 45 * 60) + 2
     if minutos < 60:
-        return f"≈ {minutos} min en auto"
-    return f"≈ {minutos // 60} h {minutos % 60} min en auto"
+        return f"aprox. {minutos} min en auto"
+    return f"aprox. {minutos // 60} h {minutos % 60} min en auto"
 
 
 # --------------------------------------------------------------------------
@@ -269,17 +275,19 @@ st.markdown(
     <div class="cabecera">
         <p>Datos Abiertos de Salud · Chile</p>
         <h1>Centro de Salud con servicio de Urgencia más cercano</h1>
+        <p>Para ti o para un familiar: dónde atenderse en una urgencia.</p>
     </div>
     """,
     unsafe_allow_html=True,
 )
 
-# MEJORA 2: aviso permanente de seguridad
+# MEJORA 2 (v2) y 7 (v3): aviso permanente + botón directo al 131
 st.warning(
-    "🚑 **Ante riesgo vital llama al SAMU 131.** "
-    "SaludCerca te muestra el centro más cercano según los datos públicos del MINSAL, "
-    "pero no confirma que en este momento haya atención disponible."
+    "🚑 **Si es grave, llama al 131 (SAMU, ambulancia).** "
+    "Esta web te muestra el centro de urgencia más cercano, "
+    "pero **no confirma** que te puedan atender en este momento."
 )
+st.markdown('<a href="tel:131" class="btn-accion btn-131">🚑 LLAMAR AL 131 (SAMU)</a>', unsafe_allow_html=True)
 
 try:
     with st.spinner("Buscando centros de salud..."):
@@ -297,7 +305,8 @@ if not st.session_state["gps_activado"]:
         st.session_state["gps_activado"] = True
         st.rerun()
     # MEJORA 4: explicar cuándo usar cada forma de búsqueda
-    st.caption("✅ Recomendado: tu ubicación da el resultado más preciso.")
+    st.caption("✅ Recomendado: tu ubicación da el resultado más preciso. "
+               "Si el teléfono pregunta, toca «Permitir» (y «Precisa» si aparece).")
 
 if st.session_state["gps_activado"]:
     loc = get_geolocation()
@@ -332,18 +341,14 @@ if origen is None and not st.session_state["gps_activado"]:
 
 if origen is not None:
     lat0, lon0, _ = origen
-    ahora = ahora_en_chile()
 
-    # Calcular la columna "abierto" (regla estimada) antes de usarla
-    df["abierto"] = [esta_abierto(u, ahora) for u in df["urgencia"]]
-
-    # MEJORA 5: aclarar que los centros sin urgencia usan un horario estimado
-    incluir_todos = st.toggle("🟢 Incluir centros sin urgencia (CESFAM, etc., horario hábil estimado)", value=False)
+    # MEJORA 6 (v3): sin regla interna de "abierto"; solo se filtra por el dato oficial
+    incluir_todos = st.toggle("🟢 Incluir centros sin urgencia (CESFAM, etc.; suelen atender en horario hábil)", value=False)
 
     if incluir_todos:
-        candidatos = df[df["abierto"]].copy()
+        candidatos = df.copy()
     else:
-        candidatos = df[df["abierto"] & df["urgencia"]].copy()
+        candidatos = df[df["urgencia"]].copy()
 
     if not candidatos.empty:
         candidatos["km"] = [distancia_km(lat0, lon0, la, lo) for la, lo in zip(candidatos["lat"], candidatos["lon"])]
@@ -357,7 +362,7 @@ if origen is not None:
     else:
         st.markdown("<hr style='margin: 1.5rem 0; border: 1px solid #E4E1D9;'>", unsafe_allow_html=True)
         primero = candidatos.iloc[0]
-        etiqueta = "Con servicio de urgencia" if primero["urgencia"] else "Sin urgencia · horario hábil estimado"
+        etiqueta = "Con servicio de urgencia" if primero["urgencia"] else "Sin urgencia · suele atender en horario hábil"
 
         # MEJORA 1 y 3: sin "abierto ahora" y con estimaciones rotuladas
         st.markdown(
@@ -366,19 +371,26 @@ if origen is not None:
                 <h2>{primero['nombre']}</h2>
                 <p class="dir">📍 {primero['direccion'] or 'Sin dirección'} · {primero['comuna']}</p>
                 <p class="distancia">A {formato_km(primero['km'])} ({tiempo_auto(primero['km'])})</p>
-                <p class="nota">{etiqueta} · Distancia en línea recta y tiempo estimado; la ruta real puede variar.</p>
+                <p class="nota">{etiqueta} · Distancia en línea recta; el tiempo es aproximado y la ruta real puede variar.</p>
             </div>
             """,
             unsafe_allow_html=True,
         )
 
+        # MEJORA 8 y 9 (v3): advertencia en lenguaje simple junto al resultado
+        st.markdown(
+            '<div class="aviso-simple">⚠️ Esta web <b>no confirma</b> que te atiendan ahora. '
+            '<b>Llama al centro antes de ir.</b><br>Si no tienes cómo trasladarte, llama al 131.</div>',
+            unsafe_allow_html=True,
+        )
+
         if primero["fono"]:
-            st.markdown(f'<a href="tel:+56{primero["fono"]}" class="btn-accion btn-llamar">📞 LLAMAR AHORA</a>', unsafe_allow_html=True)
+            st.markdown(f'<a href="tel:+56{primero["fono"]}" class="btn-accion btn-llamar">📞 LLAMAR AL CENTRO</a>', unsafe_allow_html=True)
         else:
             st.markdown('<div class="btn-accion" style="background-color: #9E9E9E !important;">📞 SIN TELÉFONO</div>', unsafe_allow_html=True)
 
         st.markdown(
-            f'<a href="https://www.google.com/maps/dir/?api=1&destination={primero["lat"]},{primero["lon"]}" target="_blank" class="btn-accion btn-ruta">🗺️ CÓMO LLEGAR</a>',
+            f'<a href="https://www.google.com/maps/dir/?api=1&destination={primero["lat"]},{primero["lon"]}" target="_blank" class="btn-accion btn-ruta">🗺️ VER RUTA EN EL MAPA</a>',
             unsafe_allow_html=True,
         )
 
@@ -420,6 +432,8 @@ with st.expander("ℹ️ Acerca de SaludCerca"):
         Los datos se descargan desde la API de Datos Abiertos del Gobierno de Chile
         (catastro de establecimientos de salud del MINSAL) y se limpian en memoria.
         No hay base de datos ni almacenamiento de datos personales.
+
+        **Versión 3:** ajustada tras probarla con 10 personas externas (8 de 60 años o más).
 
         **Importante:** SaludCerca no confirma en tiempo real si un centro está atendiendo.
         Las distancias son en línea recta y los tiempos de viaje son estimaciones.

@@ -2,7 +2,6 @@
 SaludCerca · versión Streamlit
 ================================
 Encuentra el centro de salud con servicio de urgencia más cercano.
-Autoría: Cristian Acevedo, Rodrigo Gómez y Marcelo Araya.
 
 Versión 2 (diciembre 2026) — mejoras tras la retroalimentación de la Solemne 1:
   1. Ya no se afirma "abierto ahora": se habla de "servicio de urgencia".
@@ -438,8 +437,6 @@ with st.expander("ℹ️ Acerca de SaludCerca"):
         **Importante:** SaludCerca no confirma en tiempo real si un centro está atendiendo.
         Las distancias son en línea recta y los tiempos de viaje son estimaciones.
         No reemplaza la orientación médica: ante riesgo vital, llama al SAMU 131.
-
-        **Autoría:** Cristian Acevedo, Rodrigo Gómez y Marcelo Araya.
         """
     )
 st.caption(f"Actualizado: {sello} | Fuente: Datos Abiertos MINSAL")
